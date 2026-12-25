@@ -26,7 +26,7 @@ Add `cord` via Git in your `Cargo.toml`:
 
 ```toml
 [dependencies]
-cord = { git = "https://github.com/<user>/cord" }
+cord = { git = "https://github.com/lsahn-gh/cord" }
 ```
 
 ```rust
@@ -58,7 +58,7 @@ fn main() {
 | Target | ABI | Status | Details |
 |---|---|---|---|
 | `x86_64` | System V | **Tested** | Saves `rbp`, `rbx`, `r12`–`r15`; 16-byte stack alignment (`rsp % 16 == 8` on entry) |
-| `aarch64` | AAPCS64 | **Unverified** | Saves `x19`–`x30` (`stp`/`ldp`); implemented, pending hardware/QEMU test |
+| `aarch64` | AAPCS64 | **Tested** | Saves `x19`–`x30` (`stp`/`ldp`) |
 | Others | — | **Compile Error** | Explicitly rejected via `compile_error!` |
 
 ---
@@ -81,7 +81,6 @@ fn main() {
 - [x] Configurable stack size with minimum clamp & 16-byte alignment
 - [x] `JoinHandle<T>` (`join`, `try_join`) & `catch_unwind` panic isolation
 - [x] Integration tests (`tests/scheduler.rs`)
-- [ ] Verify `aarch64` on hardware or QEMU CI
 - [ ] Guard pages via `mmap` + `mprotect` (`PROT_NONE`)
 - [ ] Inline assembly probe tests for callee-saved register preservation
 
