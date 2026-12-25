@@ -38,10 +38,10 @@ pub unsafe fn init_stack(top: usize, entry: usize) -> usize {
     let init = top - 96;
     unsafe {
         let sp = init as *mut usize;
-        for i in 0..11 {
+        for i in 0..12 {
             *sp.add(i) = 0;
         }
-        *sp.add(11) = entry;
+        *sp.add(1) = entry;
     }
     init
 }
