@@ -182,6 +182,11 @@ pub mod sched {
     use crate::with_sched;
 
     pub fn run() {
+        assert!(
+            with_sched(|s| s.current.is_none()),
+            "cord::sched::run() is called inside a task"
+        );
+
         while let Some((from, to)) = with_sched(|s| s.dispatch()) {
             context_switch(from, to);
         }
