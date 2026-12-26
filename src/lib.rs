@@ -70,7 +70,7 @@ struct Task {
 }
 
 impl Task {
-    const MIN_STACK_SIZE: usize = 8 * 1024;
+    const MIN_STACK_SIZE: usize = 4 * 1024;
 
     fn new<F>(stack_size: usize, f: F) -> Self
     where
