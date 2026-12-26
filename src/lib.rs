@@ -78,9 +78,10 @@ impl Task {
     {
         let size = stack_size
             .max(Self::MIN_STACK_SIZE)
-            .next_multiple_of(arch::STACK_ALIGN);
-        let layout = Layout::from_size_align(size, arch::STACK_ALIGN)
+            .checked_next_multiple_of(arch::STACK_ALIGN)
             .expect("invalid stack size");
+        let layout = Layout::from_size_align(size, arch::STACK_ALIGN)
+            .expect("invalid the alignment");
         let stack = NonNull::new(unsafe { alloc(layout) })
             .unwrap_or_else(|| handle_alloc_error(layout))
             .as_ptr();
