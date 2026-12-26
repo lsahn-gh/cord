@@ -120,7 +120,11 @@ pub mod task {
     }
 
     impl<T> JoinHandle<T> {
-        pub fn try_join(&self) -> Option<ThreadResult<T>> {
+        pub fn is_finished(&self) -> bool {
+            self.slot.borrow().is_some()
+        }
+
+        fn try_join(&self) -> Option<ThreadResult<T>> {
             self.slot.borrow_mut().take()
         }
 
