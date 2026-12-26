@@ -1,5 +1,9 @@
-use std::cell::RefCell;
+mod common;
+
+use common::isolated;
+use std::cell::{Cell, RefCell};
 use std::hint::black_box;
+use std::panic::catch_unwind;
 use std::rc::Rc;
 
 type Log = Rc<RefCell<Vec<&'static str>>>;
@@ -159,4 +163,112 @@ fn panic_does_not_kill_other_tasks() {
     cord::task::spawn(move || push(&l, "survived"));
     cord::sched::run();
     assert_eq!(*log.borrow(), ["survived"]);
+}
+
+fn recurse_and_yield(id: u32, depth: u32) -> u32 {
+    let buf = black_box([depth; 16]);
+    if depth == 0 {
+        cord::task::yields();
+        return id;
+    }
+    let r = recurse_and_yield(id, depth - 1) + 1;
+    // The frame must be intact after the switch.
+    assert_eq!(black_box(buf), [depth; 16]);
+    r
+}
+
+#[test]
+fn yield_from_deep_recursion() {
+    let handles: Vec<_> = [1000, 2000, 3000]
+        .into_iter()
+        .map(|id| {
+            cord::task::spawn_with_stack(256 * 1024, move || {
+                recurse_and_yield(id, 100)
+            })
+        })
+        .collect();
+    let got: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+    assert_eq!(got, [1100, 2100, 3100]);
+}
+
+#[test]
+fn yield_outside_task_panics() {
+    assert!(catch_unwind(cord::task::yields).is_err());
+    // The scheduler must stay usable.
+    assert_eq!(cord::task::spawn(|| 5).join().unwrap(), 5);
+}
+
+#[test]
+fn run_can_be_called_again() {
+    let log = new_log();
+    for s in ["first", "second"] {
+        let l = log.clone();
+        cord::task::spawn(move || push(&l, s));
+        cord::sched::run();
+    }
+    assert_eq!(*log.borrow(), ["first", "second"]);
+}
+
+#[test]
+fn uneven_yield_counts() {
+    let log = new_log();
+    for steps in [&["a1"][..], &["b1", "b2"], &["c1", "c2", "c3"]] {
+        let l = log.clone();
+        cord::task::spawn(move || {
+            for (i, s) in steps.iter().enumerate() {
+                if i > 0 {
+                    cord::task::yields();
+                }
+                push(&l, s);
+            }
+        });
+    }
+    cord::sched::run();
+    assert_eq!(*log.borrow(), ["a1", "b1", "c1", "b2", "c2", "c3"]);
+}
+
+#[test]
+fn spawned_task_goes_to_back_of_queue() {
+    let log = new_log();
+    let (a, b) = (log.clone(), log.clone());
+    cord::task::spawn(move || {
+        push(&a, "a");
+        let c = a.clone();
+        cord::task::spawn(move || push(&c, "c"));
+    });
+    cord::task::spawn(move || push(&b, "b"));
+    cord::sched::run();
+    assert_eq!(*log.borrow(), ["a", "b", "c"]);
+}
+
+#[test]
+fn schedulers_are_independent_per_thread() {
+    let ran = Rc::new(Cell::new(false));
+    let r = ran.clone();
+    cord::task::spawn(move || r.set(true));
+
+    let other = std::thread::spawn(|| cord::task::spawn(|| 1).join().unwrap());
+    assert_eq!(other.join().unwrap(), 1);
+    assert!(!ran.get());
+
+    cord::sched::run();
+    assert!(ran.get());
+}
+
+// `run()` inside a task may either work or panic, but it must not free the
+// stack of the running task.
+#[test]
+fn nested_run_inside_task() {
+    isolated("nested_run_inside_task", || {
+        let outer = cord::task::spawn(|| {
+            let locals = black_box([7u64; 64]);
+            cord::task::spawn(cord::task::yields);
+            cord::sched::run();
+            black_box(locals) == [7u64; 64]
+        });
+        if let Ok(intact) = outer.join() {
+            assert!(intact);
+        }
+        assert_eq!(cord::task::spawn(|| 5).join().unwrap(), 5);
+    });
 }
