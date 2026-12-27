@@ -42,16 +42,28 @@ pub(super) unsafe extern "C" fn switch_to(
     );
 }
 
+#[unsafe(naked)]
+unsafe extern "C" fn localizer() {
+    naked_asm!(
+        "mov    x29, xzr",
+        "mov    x30, xzr",
+        "br     x19"
+    );
+}
+
+const NR_CALLEES: usize = 20;
+const FRAME_SIZE: usize = size_of::<usize>() * NR_CALLEES;
+const X30: usize = 1;
+const X19: usize = 10;
+
 pub unsafe fn init_stack(top: usize, entry: usize) -> usize {
-    let init = top - 160;
-    unsafe {
-        let sp = init as *mut usize;
-        for n in 0..20 {
-            *sp.add(n) = 0;
-        }
-        *sp.add(1) = entry;
-    }
-    init
+    let mut frame = [0; NR_CALLEES];
+    frame[X30] = localizer as *const () as usize;
+    frame[X19] = entry;
+
+    let sp = top - FRAME_SIZE;
+    unsafe { (sp as *mut [usize; NR_CALLEES]).write(frame) };
+    sp
 }
 
 #[cfg(test)]
@@ -62,15 +74,15 @@ mod tests {
     fn init_stack_builds_initial_frame() {
         const ENTRY: usize = 0x1234;
 
-        // u128 makes the buffer 16-byte aligned, prefill to catch.
         let mut buf = [u128::MAX; 16];
         let top = buf.as_mut_ptr_range().end as usize;
         let sp = unsafe { init_stack(top, ENTRY) };
-        assert_eq!(sp, top - 160);
+        assert_eq!(sp, top - FRAME_SIZE);
 
-        let frame = unsafe { *(sp as *const [usize; 20]) };
-        let mut want = [0; 20];
-        want[1] = ENTRY;
+        let frame = unsafe { *(sp as *const [usize; NR_CALLEES]) };
+        let mut want = [0; NR_CALLEES];
+        want[X30] = localizer as *const () as usize;
+        want[X19] = ENTRY;
         assert_eq!(frame, want);
         assert_eq!(sp % STACK_ALIGN, 0);
     }
