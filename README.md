@@ -79,7 +79,7 @@ fn main() {
 - [x] `x86_64` support
 - [x] `aarch64` support
 - [x] Configurable stack size with minimum clamp & 16-byte alignment
-- [x] `JoinHandle<T>` (`join`, `try_join`) & `catch_unwind` panic isolation
+- [x] `JoinHandle<T>` (`join`, `is_finished`) & `catch_unwind` panic isolation
 - [x] Integration tests (`tests/scheduler.rs`)
 - [ ] Guard pages via `mmap` + `mprotect` (`PROT_NONE`)
 - [ ] Inline assembly probe tests for callee-saved register preservation
