@@ -32,15 +32,36 @@ pub(super) unsafe extern "C" fn switch_to(
     );
 }
 
+const NR_CALLEES: usize = 6;
+const FRAME_SIZE: usize = size_of::<usize>() * NR_CALLEES;
+const RBP: usize = 5;
+
 pub unsafe fn init_stack(top: usize, entry: usize) -> usize {
-    let init = top - 64;
-    unsafe {
-        let sp = init as *mut usize;
-        for i in 0..6 {
-            *sp.add(i) = 0;
-        }
-        *sp.add(6) = entry;
-        *sp.add(7) = 0;
+    let mut frame = [0; NR_CALLEES];
+    frame[RBP] = entry;
+
+    let sp = top - FRAME_SIZE;
+    unsafe { (sp as *mut [usize; NR_CALLEES]).write(frame) };
+    sp
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn init_stack_builds_initial_frame() {
+        const ENTRY: usize = 0x1234;
+
+        let mut buf = [u128::MAX; 16];
+        let top = buf.as_mut_ptr_range().end as usize;
+        let sp = unsafe { init_stack(top, ENTRY) };
+        assert_eq!(sp, top - FRAME_SIZE);
+
+        let frame = unsafe { *(sp as *const [usize; NR_CALLEES]) };
+        let mut want = [0; NR_CALLEES];
+        want[RBP] = ENTRY;
+        assert_eq!(frame, want);
+        assert_eq!(sp % STACK_ALIGN, 0);
     }
-    init
 }
