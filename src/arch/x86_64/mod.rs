@@ -36,7 +36,7 @@ const NR_CALLEES: usize = 6;
 const FRAME_SIZE: usize = size_of::<usize>() * NR_CALLEES;
 const RBP: usize = 5;
 
-pub unsafe fn init_stack(top: usize, entry: usize) -> usize {
+pub fn stacker(top: usize, entry: usize) -> usize {
     let mut frame = [0; NR_CALLEES];
     frame[RBP] = entry;
 
@@ -48,6 +48,7 @@ pub unsafe fn init_stack(top: usize, entry: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arch;
 
     #[test]
     fn init_stack_builds_initial_frame() {
@@ -55,7 +56,7 @@ mod tests {
 
         let mut buf = [u128::MAX; 16];
         let top = buf.as_mut_ptr_range().end as usize;
-        let sp = unsafe { init_stack(top, ENTRY) };
+        let sp = arch::stacker(top, ENTRY);
         assert_eq!(sp, top - FRAME_SIZE);
 
         let frame = unsafe { *(sp as *const [usize; NR_CALLEES]) };
